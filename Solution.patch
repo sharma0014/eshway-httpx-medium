@@ -1,0 +1,35 @@
+diff --git a/httpx/_urls.py b/httpx/_urls.py
+index 301d087..569c720 100644
+--- a/httpx/_urls.py
++++ b/httpx/_urls.py
+@@ -105,13 +105,25 @@ class URL:
+                     kwargs[key] = value.decode("ascii")
+ 
+             if "params" in kwargs:
+-                # Replace any "params" keyword with the raw "query" instead.
++                # Merge any given `params=` with an existing query string on the
++                # URL rather than replacing it.
+                 #
+-                # Ensure that empty params use `kwargs["query"] = None` rather
+-                # than `kwargs["query"] = ""`, so that generated URLs do not
+-                # include an empty trailing "?".
++                # If `params` is empty (eg. `{}` or ""), then treat it as a no-op
++                # so that existing URL query parameters are preserved.
+                 params = kwargs.pop("params")
+-                kwargs["query"] = None if not params else str(QueryParams(params))
++
++                if params:
++                    if isinstance(url, str):
++                        existing_query = urlparse(url).query
++                    else:
++                        existing_query = url._uri_reference.query
++
++                    merged = (
++                        QueryParams(existing_query).merge(params)
++                        if existing_query
++                        else QueryParams(params)
++                    )
++                    kwargs["query"] = str(merged)
+ 
+         if isinstance(url, str):
+             self._uri_reference = urlparse(url, **kwargs)

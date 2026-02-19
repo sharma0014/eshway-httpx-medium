@@ -1,0 +1,56 @@
+diff --git a/test.sh b/test.sh
+new file mode 100644
+index 0000000..a4dfc11
+--- /dev/null
++++ b/test.sh
+@@ -0,0 +1,18 @@
++#!/bin/bash
++set -e
++
++case "${1:-}" in
++  base)
++    python -m pytest -q \
++      tests/test_status_codes.py \
++      tests/test_exported_members.py \
++      tests/client/test_queryparams.py
++    ;;
++  new)
++    python -m pytest -q tests/test_issue_3621_merge_url_query_params.py
++    ;;
++  *)
++    echo "Usage: ./test.sh {base|new}"
++    exit 1
++    ;;
++esac
+diff --git a/tests/test_issue_3621_merge_url_query_params.py b/tests/test_issue_3621_merge_url_query_params.py
+new file mode 100644
+index 0000000..74a78de
+--- /dev/null
++++ b/tests/test_issue_3621_merge_url_query_params.py
+@@ -0,0 +1,26 @@
++import httpx
++
++
++def test_url_params_merges_existing_query_and_new_params():
++    url = httpx.URL("http://example.com/path?c=3", params={"a": "1", "b": "2"})
++    assert url.params == httpx.QueryParams({"c": "3", "a": "1", "b": "2"})
++
++
++def test_url_params_empty_does_not_drop_existing_query():
++    url = httpx.URL("http://example.com/path?c=3", params={})
++    assert url.params == httpx.QueryParams({"c": "3"})
++
++
++def test_request_params_merges_existing_query_and_new_params():
++    request = httpx.Request("GET", "http://example.com/path?c=3", params={"a": "1"})
++    assert request.url.params == httpx.QueryParams({"c": "3", "a": "1"})
++
++
++def test_request_params_overrides_existing_keys():
++    request = httpx.Request(
++        "GET",
++        "http://example.com/path?a=old&c=3",
++        params={"a": "new", "b": "2"},
++    )
++    assert request.url.params == httpx.QueryParams({"a": "new", "b": "2", "c": "3"})
++    assert request.url.params.get_list("a") == ["new"]
